@@ -7,6 +7,7 @@ import com.streamingsys.events.VehicleCreatedEvent;
 import com.streamingsys.events.VehicleMovedEvent;
 import com.streamingsys.events.VehicleRemovedEvent;
 import com.streamingsys.model.query.VehicleView;
+import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
@@ -33,25 +34,21 @@ public class QueryProjectionHandler {
 		String groupId = System.getProperty("test.group.id", "default-group");
 
 		
-		consumerProps.put("bootstrap.servers", bootstrap);
-		consumerProps.put("group.id", groupId);
-		consumerProps.put("key.deserializer", "org.apache.kafka.common.serialization.StringDeserializer");
-		consumerProps.put("value.deserializer", "org.apache.kafka.common.serialization.StringDeserializer");
-		consumerProps.put("auto.offset.reset", "earliest");
+		consumerProps.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrap);
+		consumerProps.put(ConsumerConfig.GROUP_ID_CONFIG, groupId);
+		consumerProps.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, "org.apache.kafka.common.serialization.StringDeserializer");
+		consumerProps.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, "org.apache.kafka.common.serialization.StringDeserializer");
+		consumerProps.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
 		
 		repository = ReadRepository.getReadRepository();
 	}
 	
 	public void startConsuming() {
-		System.out.println("I'M TRYING TO START");
 		try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProps)) {
-			System.out.println("I STARTED");
 			consumer.subscribe(singletonList(CommandHandler.TOPIC_NAME));
 			while (true) {
-				System.out.println("This is going to work now");
 				ConsumerRecords<String, String> records = consumer.poll(ofSeconds(1));
 				for (ConsumerRecord<String, String> streamRecord : records) {
-					System.out.println("I CONSUMED!!!!!");
 					try {
 						handleRecord(streamRecord);
 					} catch(Exception e) {
