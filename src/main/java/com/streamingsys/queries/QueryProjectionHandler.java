@@ -11,13 +11,12 @@ import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
-import org.apache.kafka.common.header.Header;
 
 import java.io.IOException;
 import java.util.Objects;
 import java.util.Properties;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
+import static com.streamingsys.util.Utilities.getHeader;
 import static java.time.Duration.ofSeconds;
 import static java.util.Collections.singletonList;
 
@@ -89,10 +88,5 @@ public class QueryProjectionHandler {
 			}
 			case null, default -> throw new IllegalArgumentException("Unknown event type!");
 		}
-	}
-	
-	private String getHeader(ConsumerRecord<String, String> record, String key) {
-		Header h = record.headers().lastHeader(key);
-		return h == null ? null : new String(h.value(), UTF_8);
 	}
 }

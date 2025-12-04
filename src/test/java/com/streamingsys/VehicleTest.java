@@ -3,12 +3,14 @@ package com.streamingsys;
 import com.streamingsys.commands.CommandHandler;
 import com.streamingsys.commands.VehicleCommands;
 import com.streamingsys.commands.VehicleCommandsImpl;
+import com.streamingsys.exception.IllegalMovementException;
 import com.streamingsys.exception.VehicleDoesNotExistException;
 import com.streamingsys.exception.VehicleNameAlreadyExistsException;
 import com.streamingsys.model.Position;
 import com.streamingsys.model.query.VehicleDTO;
 import com.streamingsys.queries.Query;
 import com.streamingsys.queries.QueryImpl;
+import com.streamingsys.queries.ReadRepository;
 import org.apache.kafka.clients.admin.AdminClient;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.junit.jupiter.api.AfterAll;
@@ -21,9 +23,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.utility.DockerImageName;
 
-import java.util.List;
-import java.util.Properties;
-import java.util.UUID;
+import java.util.*;
 import java.util.stream.Stream;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -45,12 +45,6 @@ class VehicleTest {
 
 		// create topics needed by the app
 		admin = AdminClient.create(adminProps());
-		List<NewTopic> topics = List.of(
-				new NewTopic(CommandHandler.TOPIC_NAME, 1, (short) 1)
-		);
-		try {
-			admin.createTopics(topics).all().get();
-		} catch (Exception ignored) { /* topics may already exist */ }
 	}
 	
 	@AfterAll
@@ -61,7 +55,14 @@ class VehicleTest {
 	
 	@BeforeEach
 	void setUp() {
+		ReadRepository.getReadRepository().deleteAll();
 		System.setProperty("group.id", UUID.randomUUID().toString());
+		try {
+			admin.deleteTopics(List.of(CommandHandler.TOPIC_NAME)).all().get();
+		} catch (Exception ignored) { /* topic may not exist */ }
+		try {
+			admin.createTopics(List.of(new NewTopic(CommandHandler.TOPIC_NAME, 1, (short) 1))).all().get();
+		} catch (Exception ignored) { /* topic may already exist */ }
 	}
 	
 	static Stream<Arguments> illegalCreationArguments() {
@@ -77,29 +78,7 @@ class VehicleTest {
 		p.put("bootstrap.servers", System.getProperty("bootstrap.servers"));
 		return p;
 	}
-
-	@Test
-	void testVehicleCreation() throws Exception {
-		String vehicleName = "Beep Boop";
-		Position p = new Position(0,0);
-		
-		// prepare
-		Query query = new QueryImpl();
-		VehicleCommands commands = new VehicleCommandsImpl();
-		
-		// execute
-		
-		commands.createVehicle(vehicleName, p);
-		
-		// assert
-		await().atMost(10, SECONDS).untilAsserted(() -> {
-			VehicleDTO dto = query.getVehicleByName(vehicleName);
-			assertThat(dto).isNotNull();
-			assertThat(dto.getName()).isEqualTo(vehicleName);
-			assertThat(dto.getPosition()).isEqualByComparingTo(p);
-		});
-	}
-
+	
 	@Test
 	void testVehicleMovement() throws Exception {
 		String vehicleName = "Beepington Boopington";
@@ -124,6 +103,76 @@ class VehicleTest {
 			assertThat(dto.getPosition()).isEqualByComparingTo(new Position(7,8));
 		});
 	}
+
+
+	@Test
+	void testCreateRemoveRecreateVehicle() throws Exception {
+		String vehicleName = "My Vehicle";
+		Position p = new Position(0,0);
+
+		// prepare
+		Query query = new QueryImpl();
+		VehicleCommands commands = new VehicleCommandsImpl();
+
+		commands.createVehicle(vehicleName, p);
+		commands.moveVehicle(vehicleName, new Position(2,2));
+		commands.removeVehicle(vehicleName);
+
+		commands.createVehicle(vehicleName, p);
+		commands.moveVehicle(vehicleName, new Position(4,4));
+		
+		// assert
+		await().atMost(10, SECONDS).untilAsserted(() -> {
+			VehicleDTO dto = query.getVehicleByName(vehicleName);
+			assertThat(dto).isNotNull();
+			assertThat(dto.getName()).isEqualTo(vehicleName);
+			assertThat(dto.getPosition()).isEqualByComparingTo(new Position(4,4));
+		});
+	}
+	
+	@Test
+	void testGetVehiclesAtPosition() throws Exception {
+		Position p = new Position(4,5);
+		// prepare
+		Query query = new QueryImpl();
+		VehicleCommands commands = new VehicleCommandsImpl();
+
+		commands.createVehicle("Vehicle 1", p);
+		commands.createVehicle("Vehicle 2", p);
+		commands.createVehicle("Vehicle 3", p);
+		commands.createVehicle("Vehicle 4", new Position(1,1));
+		commands.createVehicle("Vehicle 5", new Position(2,3));
+		
+
+		// assert
+		await().atMost(10, SECONDS).untilAsserted(() -> {
+			ArrayList<VehicleDTO> dtos = Collections.list(query.getVehiclesAtPosition(p));
+			
+			assertThat(dtos).hasSize(3);
+		});
+	}
+
+	@Test
+	void testGetAllVehicles() throws Exception {
+		
+		// prepare
+		Query query = new QueryImpl();
+		VehicleCommands commands = new VehicleCommandsImpl();
+		
+		commands.createVehicle("HONK", new Position(1,1));
+		commands.createVehicle("HONK HONK", new Position(2,3));
+
+
+		// assert
+		await().atMost(10, SECONDS).untilAsserted(() -> {
+			ArrayList<VehicleDTO> dtos = Collections.list(query.getVehicles());
+
+			assertThat(dtos).hasSize(2);
+		});
+	}
+
+
+
 	@Test
 	void testVehicleDeletion() throws Exception {
 		String vehicleName = "Beepington Boopington II";
@@ -189,10 +238,9 @@ class VehicleTest {
 		commands.createVehicle(vehicleName, p);
 		
 		// assert
-		assertThatThrownBy(() -> commands.moveVehicle(vehicleName, p)).isInstanceOf(IllegalArgumentException.class);
-		assertThatThrownBy(() -> commands.moveVehicle(vehicleName, null)).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> commands.moveVehicle(vehicleName, p)).isInstanceOf(IllegalMovementException.class);
+		assertThatThrownBy(() -> commands.moveVehicle(vehicleName, null)).isInstanceOf(IllegalMovementException.class);
 	}
-
 
 	@Test
 	void testMovementOfNonExistentVehicle() {
@@ -207,6 +255,6 @@ class VehicleTest {
 				.removeVehicle("I don't exist"))
 				.isInstanceOf(VehicleDoesNotExistException.class);
 	}
-
+	
 
 }

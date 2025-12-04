@@ -1,20 +1,17 @@
 package com.streamingsys.commands;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.streamingsys.events.EventType;
-import com.streamingsys.events.VehicleCreatedEvent;
-import com.streamingsys.events.VehicleMovedEvent;
-import com.streamingsys.events.VehicleRemovedEvent;
+import com.streamingsys.events.*;
 import com.streamingsys.exception.VehicleDoesNotExistException;
 import com.streamingsys.exception.VehicleNameAlreadyExistsException;
+import com.streamingsys.model.domain.Vehicle;
 import lombok.Getter;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.Producer;
 import org.apache.kafka.clients.producer.ProducerRecord;
 
 import java.io.IOException;
-import java.util.HashSet;
-import java.util.Objects;
+import java.util.Optional;
 import java.util.Properties;
 
 import static com.streamingsys.events.EventType.*;
@@ -27,10 +24,14 @@ public class CommandHandler {
 	
 	private final ObjectMapper objectMapper;
 	
+	private final EventReader eventReader;
+	
 	public CommandHandler() {
 		objectMapper = new ObjectMapper();
 
 		String bootstrap = System.getProperty("bootstrap.servers", "localhost:9092");
+
+		eventReader = new EventReader(bootstrap, TOPIC_NAME);
 		
 		producerProps.put("bootstrap.servers", bootstrap);
 		producerProps.put("key.serializer", "org.apache.kafka.common.serialization.StringSerializer");
@@ -43,14 +44,10 @@ public class CommandHandler {
 	public void handle(CreateVehicleCommand command) throws IOException {
 		String vehicleName = command.name();
 		
-		if(Objects.isNull(command.name()) || command.name().isBlank()) throw new IllegalArgumentException("Name invalid.");
-		
-		if(Objects.isNull(command.position())) throw new IllegalArgumentException("Position is null");
-		
-		if(takenNames.contains(vehicleName)) throw new VehicleNameAlreadyExistsException();
-		
-		takenNames.add(vehicleName);
+		if(eventReader.getTakenVehicleNames().contains(vehicleName)) throw new VehicleNameAlreadyExistsException();
 
+		Vehicle vehicle = new Vehicle(command.name(), command.position());
+		
 		VehicleCreatedEvent event = VehicleCreatedEvent.createFromCommand(command);
 		
 		storeEvent(event.name(), objectMapper.writeValueAsString(event), VEHICLE_CREATED_EVENT);
@@ -58,8 +55,6 @@ public class CommandHandler {
 	
 	public void handle(RemoveVehicleCommand command) throws IOException {
 		validateVehicleExistence(command.name());
-		
-		takenNames.remove(command.name());
 
 		VehicleRemovedEvent event = VehicleRemovedEvent.createFromCommand(command);
 
@@ -68,10 +63,14 @@ public class CommandHandler {
 	
 	
 	public void handle(MoveVehicleCommand command) throws IOException {
-		validateVehicleExistence(command.name());
-
-		if(Objects.isNull(command.position()) || command.position().isZero()) throw new IllegalArgumentException("Invalid movement vector!");
+		Optional<Vehicle> vehicleOptional = eventReader.getVehicle(command.name());
 		
+		if(vehicleOptional.isEmpty()) throw new VehicleDoesNotExistException("Vehicle does not exist!");
+		
+		Vehicle vehicle = vehicleOptional.get();
+		
+		vehicle.applyMove(command.position());
+
 		VehicleMovedEvent event = VehicleMovedEvent.createFromCommand(command);
 
 		storeEvent(event.name(), objectMapper.writeValueAsString(event), VEHICLE_MOVED_EVENT);
@@ -86,6 +85,6 @@ public class CommandHandler {
 	}
 	
 	private void validateVehicleExistence(String name) {
-		if(!takenNames.contains(name)) throw new VehicleDoesNotExistException("Vehicle does not exist!");
+		if(!eventReader.getTakenVehicleNames().contains(name)) throw new VehicleDoesNotExistException("Vehicle does not exist!");
 	}
 }

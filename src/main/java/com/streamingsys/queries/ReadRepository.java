@@ -40,4 +40,8 @@ public class ReadRepository {
 		
 		return allVehicles.stream().filter( v -> v.getPosition().compareTo(p) == 0).toList();
 	}
+	
+	public void deleteAll() {
+		vehicles.clear();
+	}
 }

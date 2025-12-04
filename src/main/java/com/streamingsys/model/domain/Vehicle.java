@@ -4,6 +4,8 @@ import com.streamingsys.exception.IllegalMovementException;
 import com.streamingsys.model.Position;
 import lombok.Getter;
 
+import java.util.Objects;
+
 @Getter
 public class Vehicle {
 	private final String name;
@@ -11,13 +13,19 @@ public class Vehicle {
 	private int numberOfMoves;
 
 	public Vehicle(String name, Position position) {
+
+		if(Objects.isNull(position)) throw new IllegalArgumentException("Position is null");
+
+		if(Objects.isNull(name) || name.isBlank()) throw new IllegalArgumentException("Name invalid.");
+
 		this.name = name;
 		this.position = position;
 		this.numberOfMoves = 0;
 	}
 
 	public void applyMove(Position movement) {
-		if(movement.isZero()) throw new IllegalMovementException("Zero is not a valid movement vector!");
+		if(Objects.isNull(movement) || movement.isZero()) throw new IllegalMovementException("Invalid movement vector!");
+		
 		this.position.add(movement);
 		this.numberOfMoves++;
 	}
