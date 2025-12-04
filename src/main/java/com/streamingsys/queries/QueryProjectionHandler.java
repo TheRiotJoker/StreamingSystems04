@@ -44,15 +44,11 @@ public class QueryProjectionHandler {
 	}
 	
 	public void startConsuming() {
-		System.out.println("I'M TRYING TO START");
 		try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProps)) {
-			System.out.println("I STARTED");
 			consumer.subscribe(singletonList(CommandHandler.TOPIC_NAME));
 			while (true) {
-				System.out.println("This is going to work now");
 				ConsumerRecords<String, String> records = consumer.poll(ofSeconds(1));
 				for (ConsumerRecord<String, String> streamRecord : records) {
-					System.out.println("I CONSUMED!!!!!");
 					try {
 						handleRecord(streamRecord);
 					} catch(Exception e) {

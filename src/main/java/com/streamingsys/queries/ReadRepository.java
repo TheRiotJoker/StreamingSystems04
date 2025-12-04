@@ -20,7 +20,6 @@ public class ReadRepository {
 	
 	
 	public void addVehicle(VehicleView vehicleView) {
-		System.out.println("I saved a vehicle:"+vehicleView.getName());
 		vehicles.put(vehicleView.getName(), vehicleView);
 	}
 	

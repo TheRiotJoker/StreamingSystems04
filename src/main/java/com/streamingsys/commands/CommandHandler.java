@@ -78,7 +78,6 @@ public class CommandHandler {
 		try(Producer<String, String> producer = new KafkaProducer<>(producerProps)) {
 			ProducerRecord<String, String> record = new ProducerRecord<>(TOPIC_NAME, key, payload);
 			record.headers().add("eventType", eventType.name().getBytes(UTF_8));
-			System.out.println("I produced the event.");
 			producer.send(record);
 		}
 	}
