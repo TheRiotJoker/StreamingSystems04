@@ -3,6 +3,8 @@ package com.streamingsys;
 import com.streamingsys.commands.CommandHandler;
 import com.streamingsys.commands.VehicleCommands;
 import com.streamingsys.commands.VehicleCommandsImpl;
+import com.streamingsys.exception.VehicleDoesNotExistException;
+import com.streamingsys.exception.VehicleNameAlreadyExistsException;
 import com.streamingsys.model.Position;
 import com.streamingsys.model.query.VehicleDTO;
 import com.streamingsys.queries.Query;
@@ -13,15 +15,20 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.utility.DockerImageName;
 
 import java.util.List;
 import java.util.Properties;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 class VehicleTest {
@@ -55,6 +62,14 @@ class VehicleTest {
 	@BeforeEach
 	void setUp() {
 		System.setProperty("group.id", UUID.randomUUID().toString());
+	}
+	
+	static Stream<Arguments> illegalCreationArguments() {
+		return Stream.of(
+				Arguments.of("", new Position(0,0)),
+				Arguments.of(null, new Position(0,0)),
+				Arguments.of("Valid name", null)
+		);
 	}
 	
 	private static Properties adminProps() {
@@ -137,5 +152,61 @@ class VehicleTest {
 			assertThat(dto).isNull();
 		});
 	}
+
+
+	@ParameterizedTest()
+	@MethodSource("illegalCreationArguments")
+	void testVehicleCreationBlankName(String vehicleName, Position p) {
+		// prepare
+		VehicleCommands commands = new VehicleCommandsImpl();
+		
+		// assert
+		assertThatThrownBy(() -> commands.createVehicle(vehicleName, p)).isInstanceOf(IllegalArgumentException.class);
+	}
+
+	
+	@Test
+	void testVehicleNameAlreadyExists() throws Exception {
+		String vehicleName = "Vehicle that will already have existed";
+		Position p = new Position(0,0);
+		// prepare
+		VehicleCommands commands = new VehicleCommandsImpl();
+		
+		commands.createVehicle(vehicleName, p);
+
+		// assert
+		assertThatThrownBy(() -> commands.createVehicle(vehicleName, p)).isInstanceOf(VehicleNameAlreadyExistsException.class);
+	}
+	
+	@Test
+	void testMovementWithIllegalVectors() throws Exception {
+		String vehicleName = "My Vehicle";
+		Position p = new Position(0,0);
+
+		// prepare
+		VehicleCommands commands = new VehicleCommandsImpl();
+		
+		commands.createVehicle(vehicleName, p);
+		
+		// assert
+		assertThatThrownBy(() -> commands.moveVehicle(vehicleName, p)).isInstanceOf(IllegalArgumentException.class);
+		assertThatThrownBy(() -> commands.moveVehicle(vehicleName, null)).isInstanceOf(IllegalArgumentException.class);
+	}
+
+
+	@Test
+	void testMovementOfNonExistentVehicle() {
+		assertThatThrownBy(() -> new VehicleCommandsImpl()
+				.moveVehicle("I don't exist", new Position(2,1)))
+				.isInstanceOf(VehicleDoesNotExistException.class);
+	}
+
+	@Test
+	void testRemovalOfNonExistentVehicle() {
+		assertThatThrownBy(() -> new VehicleCommandsImpl()
+				.removeVehicle("I don't exist"))
+				.isInstanceOf(VehicleDoesNotExistException.class);
+	}
+
 
 }
