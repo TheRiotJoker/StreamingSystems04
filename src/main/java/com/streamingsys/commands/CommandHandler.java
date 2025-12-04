@@ -22,14 +22,11 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 public class CommandHandler {
 
 	public static final Properties producerProps = new Properties();
-	public static final String TOPIC_NAME = "lidar-event-store";
+	public static final String TOPIC_NAME = "lidar-event-store-version-2";
 	
 	private final ObjectMapper objectMapper;
-
-	private HashSet<String> takenNames;
 	
 	public CommandHandler() {
-		takenNames = new HashSet<>();
 		objectMapper = new ObjectMapper();
 
 		String bootstrap = System.getProperty("bootstrap.servers", "localhost:9092");
