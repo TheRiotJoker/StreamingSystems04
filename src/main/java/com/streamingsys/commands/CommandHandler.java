@@ -5,6 +5,7 @@ import com.streamingsys.events.EventType;
 import com.streamingsys.events.VehicleCreatedEvent;
 import com.streamingsys.events.VehicleMovedEvent;
 import com.streamingsys.events.VehicleRemovedEvent;
+import com.streamingsys.exception.VehicleDoesNotExistException;
 import com.streamingsys.exception.VehicleNameAlreadyExistsException;
 import lombok.Getter;
 import org.apache.kafka.clients.producer.KafkaProducer;
@@ -44,6 +45,8 @@ public class CommandHandler {
 		
 		if(Objects.isNull(command.name()) || command.name().isBlank()) throw new IllegalArgumentException("Name invalid.");
 		
+		if(Objects.isNull(command.position())) throw new IllegalArgumentException("Position is null");
+		
 		if(takenNames.contains(vehicleName)) throw new VehicleNameAlreadyExistsException();
 		
 		takenNames.add(vehicleName);
@@ -66,9 +69,9 @@ public class CommandHandler {
 	
 	public void handle(MoveVehicleCommand command) throws IOException {
 		validateVehicleExistence(command.name());
-		
-		if(command.position().isZero()) throw new IllegalArgumentException("Invalid movement!");
 
+		if(Objects.isNull(command.position()) || command.position().isZero()) throw new IllegalArgumentException("Invalid movement vector!");
+		
 		VehicleMovedEvent event = VehicleMovedEvent.createFromCommand(command);
 
 		storeEvent(event.name(), objectMapper.writeValueAsString(event), VEHICLE_MOVED_EVENT);
@@ -83,6 +86,6 @@ public class CommandHandler {
 	}
 	
 	private void validateVehicleExistence(String name) {
-		if(!takenNames.contains(name)) throw new IllegalArgumentException("Vehicle does not exist!");
+		if(!takenNames.contains(name)) throw new VehicleDoesNotExistException("Vehicle does not exist!");
 	}
 }

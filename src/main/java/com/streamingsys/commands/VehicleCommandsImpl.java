@@ -2,8 +2,6 @@ package com.streamingsys.commands;
 
 import com.streamingsys.model.Position;
 
-import java.util.Objects;
-
 public class VehicleCommandsImpl implements VehicleCommands {
 	@Override
 	public void createVehicle(String name, Position startPosition) throws Exception {
@@ -12,7 +10,6 @@ public class VehicleCommandsImpl implements VehicleCommands {
 
 	@Override
 	public void moveVehicle(String name, Position moveVector) throws Exception {
-		if(Objects.isNull(moveVector) || moveVector.isZero()) throw new IllegalArgumentException("Invalid movement vector!");
 		CommandHandler.getCommandHandler().handle(new MoveVehicleCommand(name, moveVector));
 	}
 
