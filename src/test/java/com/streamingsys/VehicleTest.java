@@ -7,6 +7,7 @@ import com.streamingsys.exception.IllegalMovementException;
 import com.streamingsys.exception.VehicleDoesNotExistException;
 import com.streamingsys.exception.VehicleNameAlreadyExistsException;
 import com.streamingsys.model.Position;
+import com.streamingsys.model.domain.Vehicle;
 import com.streamingsys.model.query.VehicleDTO;
 import com.streamingsys.queries.Query;
 import com.streamingsys.queries.QueryImpl;
@@ -62,7 +63,7 @@ class VehicleTest {
 		await().atMost(5, SECONDS).until(() ->
 				admin.listTopics().names().get().contains(CommandHandler.TOPIC_NAME)
 		);
-		Thread.sleep(150); // kafka needs a bit of a head-start
+		Thread.sleep(150); // kafka needs a bit of a head-start :/
 		query = new QueryImpl();
 	}
 	
@@ -294,6 +295,58 @@ class VehicleTest {
 		await().atMost(10, SECONDS).untilAsserted(() -> {
 			ArrayList<VehicleDTO> dtos = Collections.list(query.getVehiclesAtPosition(new Position(99, 99)));
 			assertThat(dtos).isEmpty();
+		});
+	}
+	
+	@Test
+	@DisplayName("Vehicle gets removed after moving a maximum number of times")
+	void testAutoRemovalOfVehicleAfterMaxMovements() throws Exception {
+		VehicleCommands commands = new VehicleCommandsImpl();
+		
+		String vehicleName = "MY CAR 123";
+		
+		commands.createVehicle(vehicleName, new Position(0,0));
+		
+		for(int i = 0; i < Vehicle.MAX_MOVES-1; i++) {
+			commands.moveVehicle(vehicleName, new Position(1,1));
+		}
+
+		await().atMost(10, SECONDS).untilAsserted(() -> {
+			VehicleDTO dto = query.getVehicleByName(vehicleName);
+			assertThat(dto).isNotNull();
+		});
+
+		commands.moveVehicle(vehicleName, new Position(1,1));
+
+		await().atMost(10, SECONDS).untilAsserted(() -> {
+			VehicleDTO dto = query.getVehicleByName(vehicleName);
+			assertThat(dto).isNull();
+		});
+	}
+
+	@Test
+	@DisplayName("Vehicle gets removed after moving to a previously visited position")
+	void testRemovalOfVehicleAfterVisitingAlreadyVisitedPosition() throws Exception {
+		VehicleCommands commands = new VehicleCommandsImpl();
+
+		String vehicleName = "MY CAR 123";
+
+		commands.createVehicle(vehicleName, new Position(0,0));
+
+		commands.moveVehicle(vehicleName, new Position(2,2));
+
+		commands.moveVehicle(vehicleName, new Position(2,2));
+
+		await().atMost(10, SECONDS).untilAsserted(() -> {
+			VehicleDTO dto = query.getVehicleByName(vehicleName);
+			assertThat(dto).isNotNull();
+		});
+
+		commands.moveVehicle(vehicleName, new Position(-2,-2));
+
+		await().atMost(10, SECONDS).untilAsserted(() -> {
+			VehicleDTO dto = query.getVehicleByName(vehicleName);
+			assertThat(dto).isNull();
 		});
 	}
 }

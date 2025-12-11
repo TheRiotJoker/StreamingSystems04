@@ -14,6 +14,12 @@ public class Position implements Serializable, Comparable<Position> {
 	private float x;
 	private float y;
 	
+	
+	
+	public static Position create() {
+		
+	}
+	
 	@Override
 	public int compareTo(Position o) {
 		if(o.x == x) {
@@ -23,9 +29,10 @@ public class Position implements Serializable, Comparable<Position> {
 		}
 	}
 	
-	public void add(Position o) {
-		this.x += o.x;
-		this.y += o.y;
+	public Position add(Position o) {
+		float xNew = this.x + o.x;
+		float yNew = this.y + o.y;
+		return new Position(xNew, yNew);
 	}
 	
 	@JsonIgnore

@@ -15,7 +15,7 @@ public class VehicleView implements VehicleDTO {
 	}
 
 	public void applyMove(Position movement) {
-		this.position.add(movement);
+		this.position = this.position.add(movement);
 		this.numberOfMoves++;
 	}
 

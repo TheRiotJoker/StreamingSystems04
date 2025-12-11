@@ -9,9 +9,7 @@ import com.streamingsys.exception.VehicleDoesNotExistException;
 import com.streamingsys.model.Position;
 import lombok.Getter;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
+import java.util.*;
 
 @Getter
 public class Vehicle {
@@ -20,7 +18,10 @@ public class Vehicle {
 	private int numberOfMoves;
 	private boolean removed;
 	
+	public static final int MAX_MOVES = 10;
+	
 	private final List<Event> pendingEvents = new ArrayList<>();
+	private Set<Position> positionHistory = new HashSet<>();
 
 	private Vehicle() {
 	}
@@ -50,6 +51,13 @@ public class Vehicle {
 		if(this.removed) {
 			throw new VehicleDoesNotExistException("Vehicle already removed!");
 		}
+
+		Position futurePosition = this.position.add(movement);
+		
+		if(this.numberOfMoves+1 >= MAX_MOVES || positionHistory.contains(futurePosition)) {
+			this.process(new VehicleRemovedEvent(this.name));
+			return;
+		}
 		
 		this.process(new VehicleMovedEvent(this.name, movement));
 	}
@@ -74,13 +82,16 @@ public class Vehicle {
 				this.position = event.getPosition();
 				this.numberOfMoves = 0;
 				this.removed = false;
+				this.positionHistory = new HashSet<>();
+				this.positionHistory.add(this.getPosition());
 			}
-			case VehicleRemovedEvent event -> {
+			case VehicleRemovedEvent ignored -> {
 				this.removed = true;
 			}
 			case VehicleMovedEvent event -> {
-				this.position.add(event.getPosition());
+				this.position = this.position.add(event.getPosition());
 				this.numberOfMoves++;
+				this.positionHistory.add(this.getPosition());
 			}
 			default -> throw new IllegalStateException("Unexpected value: " + toApply);
 		}
