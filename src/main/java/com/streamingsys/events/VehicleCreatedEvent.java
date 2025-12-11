@@ -1,11 +1,21 @@
+// Java
 package com.streamingsys.events;
 
 import com.streamingsys.model.Position;
-import com.streamingsys.commands.CreateVehicleCommand;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
-public record VehicleCreatedEvent(String name, Position position) {
-	public static VehicleCreatedEvent createFromCommand(CreateVehicleCommand command) {
-		return new VehicleCreatedEvent(command.name(), command.position());
+import static com.streamingsys.events.EventType.VEHICLE_CREATED_EVENT;
+
+
+@NoArgsConstructor
+@Getter
+public final class VehicleCreatedEvent extends Event {
+	private Position position;
+
+	public VehicleCreatedEvent(String name, Position position) {
+		super(name);
+		this.position = position;
+		this.eventType = VEHICLE_CREATED_EVENT;
 	}
-
-} 
+}

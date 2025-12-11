@@ -1,13 +1,12 @@
 package com.streamingsys.queries;
 
 import com.streamingsys.model.Position;
-import com.streamingsys.model.query.VehicleView;
 import com.streamingsys.model.query.VehicleDTO;
+import com.streamingsys.model.query.VehicleView;
 
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Enumeration;
-import java.util.stream.Collectors;
 
 public class QueryImpl implements Query {
 	
@@ -21,8 +20,12 @@ public class QueryImpl implements Query {
 		Thread t = new Thread(() -> projectionHandler.startConsuming());
 		t.setDaemon(true);
 		t.start();
-
 	}
+	
+	public void stopConsuming() {
+		projectionHandler.stopConsuming();
+	}
+	
 	@Override
 	public VehicleDTO getVehicleByName(String name) {
 		return repository.getVehicle(name);
@@ -39,6 +42,6 @@ public class QueryImpl implements Query {
 	}
 	
 	private Collection<VehicleDTO> mapToDTO(Collection<VehicleView> vehicleViews) {
-		return vehicleViews.stream().map(v -> (VehicleDTO) v).collect(Collectors.toList());
+		return vehicleViews.stream().map(v -> (VehicleDTO) v).toList();
 	}
 }

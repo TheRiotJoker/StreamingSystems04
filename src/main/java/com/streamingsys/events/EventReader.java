@@ -9,9 +9,11 @@ import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 
 import java.time.Duration;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Properties;
 
-import static com.streamingsys.events.EventType.*;
 import static com.streamingsys.util.Utilities.getHeader;
 
 public class EventReader {
@@ -31,40 +33,9 @@ public class EventReader {
 		consumerProps.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
 		consumerProps.put(ConsumerConfig.ENABLE_AUTO_COMMIT_CONFIG, "false");
 	}
-	
-	public Set<String> getTakenVehicleNames() {
-		HashSet<String> vehicleNames = new HashSet<>();
-		
-		try(KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProps)) {
-			consumer.subscribe(List.of(topic));
-
-			while(true) {
-				ConsumerRecords<String,String> records = consumer.poll(Duration.ofSeconds(1));
-				
-				if(records.isEmpty()) {
-					break;
-				}
-				
-				for(ConsumerRecord<String, String> consumerRecord : records) {
-					
-					String eventType = getHeader(consumerRecord, "eventType");
-					
-					if(VEHICLE_CREATED_EVENT.toString().equals(eventType)) {
-						vehicleNames.add(consumerRecord.key());
-					}
-
-					if(VEHICLE_REMOVED_EVENT.toString().equals(eventType)) {
-						vehicleNames.remove(consumerRecord.key());
-					}
-					
-				}
-			}
-		}
-		return vehicleNames;
-	}
 
 	public Optional<Vehicle> getVehicle(String vehicleName) {
-		Optional<Vehicle> vehicleOptional = Optional.empty();
+		List<Event> events = new ArrayList<>();
 
 		try(KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProps)) {
 			consumer.subscribe(List.of(topic));
@@ -77,32 +48,26 @@ public class EventReader {
 				}
 
 				for(ConsumerRecord<String, String> consumerRecord : records) {
-					
-					if(!consumerRecord.key().equals(vehicleName)) break;
-					
+
 					String eventType = getHeader(consumerRecord, "eventType");
-
-					if(VEHICLE_CREATED_EVENT.toString().equals(eventType)) {
-						VehicleCreatedEvent event = mapper.readValue(consumerRecord.value(), VehicleCreatedEvent.class);
-
-						vehicleOptional = Optional.of(new Vehicle(event.name(), event.position()));
-					}
 					
-					if(VEHICLE_MOVED_EVENT.toString().equals(eventType) && vehicleOptional.isPresent()) {
-						VehicleMovedEvent event = mapper.readValue(consumerRecord.value(), VehicleMovedEvent.class);
-						
-						vehicleOptional.get().applyMove(event.position());
-					}
+					if(!consumerRecord.key().equals(vehicleName) || eventType == null) continue;
 					
-					if(VEHICLE_REMOVED_EVENT.toString().equals(eventType)) {
-						vehicleOptional = Optional.empty();
-					}
+					String json = consumerRecord.value();
+
+					Event event = switch (eventType) {
+						case "VEHICLE_CREATED_EVENT" -> mapper.readValue(json, VehicleCreatedEvent.class);
+						case "VEHICLE_MOVED_EVENT" -> mapper.readValue(json, VehicleMovedEvent.class);
+						case "VEHICLE_REMOVED_EVENT" -> mapper.readValue(json, VehicleRemovedEvent.class);
+						default -> throw new IllegalStateException("Unknown event type: " + eventType);
+					};
+					
+					events.add(event);
 				}
 			}
 		} catch (JsonProcessingException e) {
 			throw new RuntimeException(e);
 		}
-		return vehicleOptional;
+		return events.isEmpty() ? Optional.empty() : Optional.of(Vehicle.rehydrateFrom(events));
 	}
-	
 }

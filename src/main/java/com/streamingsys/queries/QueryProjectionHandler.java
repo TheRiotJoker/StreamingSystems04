@@ -23,6 +23,7 @@ import static java.util.Collections.singletonList;
 public class QueryProjectionHandler {
 	private final ObjectMapper objectMapper = new ObjectMapper();
 	private final ReadRepository repository;
+	private boolean readFromQueue = true;
 	
 	private static final Properties consumerProps = new Properties();
 
@@ -45,7 +46,7 @@ public class QueryProjectionHandler {
 	public void startConsuming() {
 		try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProps)) {
 			consumer.subscribe(singletonList(CommandHandler.TOPIC_NAME));
-			while (true) {
+			while (readFromQueue) {
 				ConsumerRecords<String, String> records = consumer.poll(ofSeconds(1));
 				for (ConsumerRecord<String, String> streamRecord : records) {
 					try {
@@ -59,6 +60,10 @@ public class QueryProjectionHandler {
 		}
 	}
 	
+	public void stopConsuming() {
+		readFromQueue = false;
+	}
+	
 	private void handleRecord(ConsumerRecord<String, String> record) throws IOException {
 		String payload = record.value();
 		String typeAsString = getHeader(record, "eventType");
@@ -70,21 +75,23 @@ public class QueryProjectionHandler {
 		switch(type) {
 			case VEHICLE_MOVED_EVENT -> {
 				VehicleMovedEvent event = objectMapper.readValue(payload, VehicleMovedEvent.class);
-				VehicleView view = repository.getVehicle(event.name());
+				VehicleView view = repository.getVehicle(event.getAggregateId());
 				
-				if(Objects.nonNull(view)) {
-					view.applyMove(event.position());
+				if(Objects.isNull(view)) {
+					System.err.println("Found an invalid event");
+					throw new RuntimeException();
 				}
+				view.applyMove(event.getPosition());
 			}
 			case VEHICLE_CREATED_EVENT -> {
 				VehicleCreatedEvent event = objectMapper.readValue(payload, VehicleCreatedEvent.class);
 				
-				repository.addVehicle(new VehicleView(event.name(), event.position()));
+				repository.addVehicle(new VehicleView(event.getAggregateId(), event.getPosition()));
 			}
 			case VEHICLE_REMOVED_EVENT -> {
 				VehicleRemovedEvent event = objectMapper.readValue(payload, VehicleRemovedEvent.class);
 				
-				repository.removeVehicle(event.name());
+				repository.removeVehicle(event.getAggregateId());
 			}
 			case null, default -> throw new IllegalArgumentException("Unknown event type!");
 		}
