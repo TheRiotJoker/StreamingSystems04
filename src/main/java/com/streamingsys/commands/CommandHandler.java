@@ -6,6 +6,8 @@ import com.streamingsys.events.Event;
 import com.streamingsys.events.EventReader;
 import com.streamingsys.exception.VehicleDoesNotExistException;
 import com.streamingsys.exception.VehicleNameAlreadyExistsException;
+import com.streamingsys.model.Position;
+import com.streamingsys.model.domain.PositionAggregate;
 import com.streamingsys.model.domain.Vehicle;
 import lombok.Getter;
 import org.apache.kafka.clients.producer.KafkaProducer;
@@ -46,29 +48,60 @@ public class CommandHandler {
 		String vehicleName = command.name();
 		
 		Optional<Vehicle> vehicleOptional = eventReader.getVehicle(vehicleName);
-		
+	
 		if(vehicleOptional.isPresent() && !vehicleOptional.get().isRemoved()) throw new VehicleNameAlreadyExistsException();
 
 		Vehicle vehicle = Vehicle.create(vehicleName, command.position());
-
+		
+		occupyPosition(command.position(), vehicle);
+		
 		storeEvents(vehicle.getPendingEvents());
 	}
 	
 	public void handle(RemoveVehicleCommand command) {
 		Vehicle vehicle = getVehicle(command.name());
-		
-		vehicle.remove();
+		PositionAggregate positionAggregate = getPositionAggregate(vehicle.getPosition());
 
+		vehicle.remove();
+		positionAggregate.vacate();
+		
 		storeEvents(vehicle.getPendingEvents());
+		storeEvents(positionAggregate.getPendingEvents());
 	}
 	
 	
 	public void handle(MoveVehicleCommand command) {
 		Vehicle vehicle = getVehicle(command.name());
 		
-		vehicle.move(command.position());
+		PositionAggregate currentPosition = getPositionAggregate(vehicle.getPosition());
 
+		vehicle.move(command.position());
+		
+		if(!vehicle.isRemoved()) {
+			occupyPosition(vehicle.getPosition(), vehicle);
+		}
+		
+		currentPosition.vacate();
+		
 		storeEvents(vehicle.getPendingEvents());
+		storeEvents(currentPosition.getPendingEvents());
+		
+	}
+	
+	private void occupyPosition(Position p, Vehicle v) {
+		Optional<PositionAggregate> aggregate = eventReader.getPositionAggregate(p);
+		
+		aggregate.flatMap(PositionAggregate::getOccupiedBy)
+				.ifPresent(name -> handle(new RemoveVehicleCommand(name)));
+		
+		aggregate = eventReader.getPositionAggregate(p);
+		
+		PositionAggregate p1 = aggregate.map(agg -> {
+			agg.occupy(v.getName()); 
+			return agg;
+		}).orElseGet(() -> PositionAggregate.create(p, v.getName()));
+		
+		storeEvents(p1.getPendingEvents());
 	}
 	
 	private void storeEvents(List<Event> events) {
@@ -96,4 +129,15 @@ public class CommandHandler {
 		
 		return vehicleOptional.get();
 	}
+	
+	private PositionAggregate getPositionAggregate(Position p) {
+		Optional<PositionAggregate> positionAggregateOptional = eventReader.getPositionAggregate(p);
+
+		if(positionAggregateOptional.isEmpty()) {
+			throw new IllegalStateException("This should never happen.");
+		}
+		
+		return positionAggregateOptional.get();
+	}
+	
 }

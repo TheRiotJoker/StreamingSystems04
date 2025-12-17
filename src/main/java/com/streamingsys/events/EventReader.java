@@ -2,6 +2,13 @@ package com.streamingsys.events;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.streamingsys.events.position.PositionOccupiedEvent;
+import com.streamingsys.events.position.PositionVacatedEvent;
+import com.streamingsys.events.vehicle.VehicleCreatedEvent;
+import com.streamingsys.events.vehicle.VehicleMovedEvent;
+import com.streamingsys.events.vehicle.VehicleRemovedEvent;
+import com.streamingsys.model.Position;
+import com.streamingsys.model.domain.PositionAggregate;
 import com.streamingsys.model.domain.Vehicle;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -9,10 +16,7 @@ import org.apache.kafka.clients.consumer.ConsumerRecords;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Optional;
-import java.util.Properties;
+import java.util.*;
 
 import static com.streamingsys.util.Utilities.getHeader;
 
@@ -51,7 +55,7 @@ public class EventReader {
 
 					String eventType = getHeader(consumerRecord, "eventType");
 					
-					if(!consumerRecord.key().equals(vehicleName) || eventType == null) continue;
+					if(!consumerRecord.key().equals(vehicleName) || Objects.isNull(eventType)) continue;
 					
 					String json = consumerRecord.value();
 
@@ -69,5 +73,43 @@ public class EventReader {
 			throw new RuntimeException(e);
 		}
 		return events.isEmpty() ? Optional.empty() : Optional.of(Vehicle.rehydrateFrom(events));
+	}
+	
+	public Optional<PositionAggregate> getPositionAggregate(Position p) {
+		List<Event> events = new ArrayList<>();
+		
+		String positionKey = p.toString();
+
+		try(KafkaConsumer<String, String> consumer = new KafkaConsumer<>(consumerProps)) {
+			consumer.subscribe(List.of(topic));
+
+			while(true) {
+				ConsumerRecords<String,String> records = consumer.poll(Duration.ofSeconds(1));
+
+				if(records.isEmpty()) {
+					break;
+				}
+
+				for(ConsumerRecord<String, String> consumerRecord : records) {
+
+					String eventType = getHeader(consumerRecord, "eventType");
+
+					if(!consumerRecord.key().equals(positionKey) || Objects.isNull(eventType)) continue;
+
+					String json = consumerRecord.value();
+
+					Event event = switch (eventType) {
+						case "POSITION_VACATED_EVENT" -> mapper.readValue(json, PositionVacatedEvent.class);
+						case "POSITION_OCCUPIED_EVENT" -> mapper.readValue(json, PositionOccupiedEvent.class);
+						default -> throw new IllegalStateException("Unknown event type: " + eventType);
+					};
+
+					events.add(event);
+				}
+			}
+		} catch (JsonProcessingException e) {
+			throw new RuntimeException(e);
+		}
+		return events.isEmpty() ? Optional.empty() : Optional.of(PositionAggregate.rehydrateFrom(events));
 	}
 }

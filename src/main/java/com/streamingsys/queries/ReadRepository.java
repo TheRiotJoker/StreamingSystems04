@@ -35,10 +35,10 @@ public class ReadRepository {
 		return vehicles.values();
 	}
 	
-	public Collection<VehicleView> getAllVehiclesAtPosition(Position p) {
+	public VehicleView getVehicleAtPosition(Position p) {
 		Collection<VehicleView> allVehicles = vehicles.values();
-		
-		return allVehicles.stream().filter( v -> v.getPosition().compareTo(p) == 0).toList();
+
+		return allVehicles.stream().filter(v -> v.getPosition().compareTo(p) == 0).findFirst().orElse(null);
 	}
 	
 	public void deleteAll() {

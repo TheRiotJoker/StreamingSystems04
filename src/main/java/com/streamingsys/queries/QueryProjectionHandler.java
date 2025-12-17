@@ -3,9 +3,9 @@ package com.streamingsys.queries;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.streamingsys.commands.CommandHandler;
 import com.streamingsys.events.EventType;
-import com.streamingsys.events.VehicleCreatedEvent;
-import com.streamingsys.events.VehicleMovedEvent;
-import com.streamingsys.events.VehicleRemovedEvent;
+import com.streamingsys.events.vehicle.VehicleCreatedEvent;
+import com.streamingsys.events.vehicle.VehicleMovedEvent;
+import com.streamingsys.events.vehicle.VehicleRemovedEvent;
 import com.streamingsys.model.query.VehicleView;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -93,7 +93,9 @@ public class QueryProjectionHandler {
 				
 				repository.removeVehicle(event.getAggregateId());
 			}
-			case null, default -> throw new IllegalArgumentException("Unknown event type!");
+			default -> {
+				// Ignore other event types
+			}
 		}
 	}
 }

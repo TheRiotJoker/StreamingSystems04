@@ -1,6 +1,7 @@
 // Java
-package com.streamingsys.events;
+package com.streamingsys.events.vehicle;
 
+import com.streamingsys.events.Event;
 import com.streamingsys.model.Position;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

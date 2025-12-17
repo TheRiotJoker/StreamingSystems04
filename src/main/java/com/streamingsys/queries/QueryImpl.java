@@ -37,8 +37,8 @@ public class QueryImpl implements Query {
 	}
 
 	@Override
-	public Enumeration<VehicleDTO> getVehiclesAtPosition(Position position) {
-		return Collections.enumeration(mapToDTO(repository.getAllVehiclesAtPosition(position))); 
+	public VehicleDTO getVehicleAtPosition(Position position) {
+		return repository.getVehicleAtPosition(position); 
 	}
 	
 	private Collection<VehicleDTO> mapToDTO(Collection<VehicleView> vehicleViews) {

@@ -8,5 +8,5 @@ import java.util.Enumeration;
 public interface Query {
 	VehicleDTO getVehicleByName(String name);
 	Enumeration<VehicleDTO> getVehicles();
-	Enumeration<VehicleDTO> getVehiclesAtPosition(Position position);
+	VehicleDTO getVehicleAtPosition(Position position);
 }

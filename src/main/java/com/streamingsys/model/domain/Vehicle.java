@@ -1,9 +1,9 @@
 package com.streamingsys.model.domain;
 
 import com.streamingsys.events.Event;
-import com.streamingsys.events.VehicleCreatedEvent;
-import com.streamingsys.events.VehicleMovedEvent;
-import com.streamingsys.events.VehicleRemovedEvent;
+import com.streamingsys.events.vehicle.VehicleCreatedEvent;
+import com.streamingsys.events.vehicle.VehicleMovedEvent;
+import com.streamingsys.events.vehicle.VehicleRemovedEvent;
 import com.streamingsys.exception.IllegalMovementException;
 import com.streamingsys.exception.VehicleDoesNotExistException;
 import com.streamingsys.model.Position;

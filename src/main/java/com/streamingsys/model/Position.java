@@ -1,6 +1,8 @@
 package com.streamingsys.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -14,11 +16,7 @@ public class Position implements Serializable, Comparable<Position> {
 	private float x;
 	private float y;
 	
-	
-	
-	public static Position create() {
-		
-	}
+	private static final ObjectMapper MAPPER = new ObjectMapper();
 	
 	@Override
 	public int compareTo(Position o) {
@@ -38,5 +36,14 @@ public class Position implements Serializable, Comparable<Position> {
 	@JsonIgnore
 	public boolean isZero() {
 		return x == 0 && y == 0;
+	}
+	
+	
+	public String toString() {
+		try {
+			return MAPPER.writeValueAsString(this);
+		} catch (JsonProcessingException e) {
+			throw new RuntimeException(e);
+		}
 	}
 }

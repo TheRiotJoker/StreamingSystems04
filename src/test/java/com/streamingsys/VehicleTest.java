@@ -247,20 +247,19 @@ class VehicleTest {
 	@DisplayName("Query returns all vehicles at a specific position")
 	void testGetVehiclesAtPosition() throws Exception {
 		Position p = new Position(4, 5);
+		String vehicleName = "Vehicle 1";
 		
 		VehicleCommands commands = new VehicleCommandsImpl();
-
-		commands.createVehicle("Vehicle 1", p);
-		commands.createVehicle("Vehicle 2", p);
-		commands.createVehicle("Vehicle 3", p);
+		
+		commands.createVehicle(vehicleName, p);
 
 		commands.createVehicle("Vehicle 4", new Position(1, 1));
 		commands.createVehicle("Vehicle 5", new Position(2, 3));
 
 
 		await().atMost(20, SECONDS).untilAsserted(() -> {
-			ArrayList<VehicleDTO> dtos = Collections.list(query.getVehiclesAtPosition(p));
-			assertThat(dtos).hasSize(3);
+			VehicleDTO dto = query.getVehicleAtPosition(p);
+			assertThat(dto.getName()).isEqualTo(vehicleName);
 		});
 	}
 
@@ -293,8 +292,8 @@ class VehicleTest {
 		commands.createVehicle("Lonely Vehicle", new Position(0, 0));
 
 		await().atMost(10, SECONDS).untilAsserted(() -> {
-			ArrayList<VehicleDTO> dtos = Collections.list(query.getVehiclesAtPosition(new Position(99, 99)));
-			assertThat(dtos).isEmpty();
+			VehicleDTO dto = query.getVehicleAtPosition(new Position(99, 99));
+			assertThat(dto).isNull();
 		});
 	}
 	
@@ -347,6 +346,65 @@ class VehicleTest {
 		await().atMost(10, SECONDS).untilAsserted(() -> {
 			VehicleDTO dto = query.getVehicleByName(vehicleName);
 			assertThat(dto).isNull();
+		});
+	}
+	
+	@Test
+	@DisplayName("Vehicle 1 gets removed when Vehicle 2 gets created in its position")
+	void testRemovalOfVehicleOnCreationSamePosition() throws Exception {
+		VehicleCommands commands = new VehicleCommandsImpl();
+		
+		String firstVehicleName = "Vehicle 1";
+		String secondVehicleName = "Vehicle 2";
+		
+		Position p = new Position(0,0);
+		
+		commands.createVehicle(firstVehicleName, p);
+		
+		await().atMost(10, SECONDS).untilAsserted(() -> {
+			VehicleDTO dto = query.getVehicleByName(firstVehicleName);
+			assertThat(dto).isNotNull();
+			assertThat(dto.getPosition()).isEqualByComparingTo(p);
+		});
+
+		commands.createVehicle(secondVehicleName, p);
+
+		await().atMost(10, SECONDS).untilAsserted(() -> {
+			VehicleDTO dto = query.getVehicleByName(firstVehicleName);
+			assertThat(dto).isNull();
+
+			var dto2 = query.getVehicleAtPosition(p);
+			assertThat(dto2).isNotNull();
+		});
+	}
+
+	@Test
+	@DisplayName("Vehicle 1 gets removed when Vehicle 2 moves to its position")
+	void testRemovalOfVehicleOnMovementSamePosition() throws Exception {
+		VehicleCommands commands = new VehicleCommandsImpl();
+
+		String firstVehicleName = "Vehicle 1";
+		String secondVehicleName = "Vehicle 2";
+
+		Position p = new Position(1,1);
+
+		commands.createVehicle(firstVehicleName, p);
+
+		await().atMost(10, SECONDS).untilAsserted(() -> {
+			VehicleDTO dto = query.getVehicleByName(firstVehicleName);
+			assertThat(dto).isNotNull();
+			assertThat(dto.getPosition()).isEqualByComparingTo(p);
+		});
+
+		commands.createVehicle(secondVehicleName, new Position(0,0));
+		commands.moveVehicle(secondVehicleName, new Position(1,1));
+
+		await().atMost(10, SECONDS).untilAsserted(() -> {
+			VehicleDTO dto = query.getVehicleByName(firstVehicleName);
+			assertThat(dto).isNull();
+
+			var dto2 = query.getVehicleAtPosition(p);
+			assertThat(dto2).isNotNull();
 		});
 	}
 }
